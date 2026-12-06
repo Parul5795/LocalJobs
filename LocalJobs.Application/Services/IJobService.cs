@@ -9,6 +9,8 @@ public interface IJobService
 
     Task<JobResponse?> GetJobByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<string?> GetContactMobileNumberAsync(Guid id, string method, CancellationToken cancellationToken = default);
+
     Task<PagedResponse<JobResponse>> GetJobsAsync(int page, int pageSize, CancellationToken cancellationToken = default);
 
     Task<PagedResponse<JobResponse>> SearchJobsAsync(int? cityId, int? categoryId, string? area, string? keyword, string? workType, string? experienceRequirement, string? paymentPeriod, int page, int pageSize, CancellationToken cancellationToken = default);

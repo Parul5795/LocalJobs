@@ -10,7 +10,7 @@ namespace LocalJobs.Tests;
 public class PerListingContactDetailsTests
 {
     [Fact]
-    public async Task JobContactDetailsMapThroughCreateUpdateAndDetailButAreHiddenFromFeed()
+    public async Task JobContactDetailsMapThroughCreateUpdateAndStayPrivateOnPublicRead()
     {
         await using var db = CreateDatabase();
         var (userId, categoryId, cityId, _) = await SeedAsync(db);
@@ -38,11 +38,16 @@ public class PerListingContactDetailsTests
         Assert.False(updated.AllowPhoneCall);
         Assert.True(updated.AllowWhatsApp);
         var detail = await service.GetJobByIdAsync(created.Id);
-        Assert.Equal("+919876543210", detail!.ContactMobileNumber);
+        Assert.NotNull(detail);
+        Assert.Equal("Updated Contact", detail.ContactPersonName);
+        Assert.Null(detail.ContactMobileNumber);
+        Assert.Equal("+919876543210", await service.GetContactMobileNumberAsync(created.Id, "WhatsApp"));
+        Assert.Null(await service.GetContactMobileNumberAsync(created.Id, "Call"));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.GetContactMobileNumberAsync(created.Id, "Email"));
     }
 
     [Fact]
-    public async Task AdContactDetailsMapThroughCreateUpdateAndDetailButAreHiddenFromFeed()
+    public async Task AdContactDetailsMapThroughCreateUpdateAndStayPrivateOnPublicRead()
     {
         await using var db = CreateDatabase();
         var (userId, _, cityId, adCategoryId) = await SeedAsync(db);
@@ -69,7 +74,12 @@ public class PerListingContactDetailsTests
         Assert.False(updated.AllowPhoneCall);
         Assert.True(updated.AllowWhatsApp);
         var detail = await service.GetAdByIdAsync(created.Id);
-        Assert.Equal("+919876543210", detail!.ContactMobileNumber);
+        Assert.NotNull(detail);
+        Assert.Equal("Updated Contact", detail.ContactPersonName);
+        Assert.Null(detail.ContactMobileNumber);
+        Assert.Equal("+919876543210", await service.GetContactMobileNumberAsync(created.Id, "WhatsApp"));
+        Assert.Null(await service.GetContactMobileNumberAsync(created.Id, "Call"));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.GetContactMobileNumberAsync(created.Id, "Email"));
     }
 
     [Theory]

@@ -31,11 +31,20 @@ public class JobService(IApplicationDbContext context) : IJobService
         };
         context.Jobs.Add(job);
         await context.SaveChangesAsync(cancellationToken);
-        return await GetJobByIdAsync(job.Id, cancellationToken);
+        return await Project(context.Jobs.Where(j => j.Id == job.Id), includeContactMobile: true).FirstAsync(cancellationToken);
     }
 
     public Task<JobResponse?> GetJobByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        Project(context.Jobs.Where(j => j.Id == id && j.IsActive), includeContactMobile: true).FirstOrDefaultAsync(cancellationToken);
+        Project(context.Jobs.Where(j => j.Id == id && j.IsActive)).FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<string?> GetContactMobileNumberAsync(Guid id, string method, CancellationToken cancellationToken = default)
+    {
+        var contactMethod = ParseContactMethod(method);
+        var job = await context.Jobs.FirstOrDefaultAsync(j => j.Id == id && j.IsActive, cancellationToken);
+        if (job is null || (contactMethod == ContactMethod.Call && !job.AllowPhoneCall) ||
+            (contactMethod == ContactMethod.WhatsApp && !job.AllowWhatsApp)) return null;
+        return job.ContactMobileNumber;
+    }
 
     public Task<PagedResponse<JobResponse>> GetJobsAsync(int page, int pageSize, CancellationToken cancellationToken = default) =>
         ToPageAsync(context.Jobs.Where(j => j.IsActive), page, pageSize, cancellationToken);
@@ -117,6 +126,10 @@ public class JobService(IApplicationDbContext context) : IJobService
     private static PaymentPeriod ParsePaymentPeriod(string value) =>
         Enum.TryParse<PaymentPeriod>(value, true, out var period) && Enum.IsDefined(period)
             ? period : throw new ArgumentException("PaymentPeriod must be Monthly, Daily, Hourly, or Fixed.");
+
+    private static ContactMethod ParseContactMethod(string value) =>
+        Enum.TryParse<ContactMethod>(value, true, out var method) && Enum.IsDefined(method)
+            ? method : throw new ArgumentException("Method must be Call or WhatsApp.");
 
     private static void ValidateContact(string name, string mobile, bool allowPhoneCall, bool allowWhatsApp)
     {

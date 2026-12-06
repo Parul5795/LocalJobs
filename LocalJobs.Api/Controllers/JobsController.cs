@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using LocalJobs.Domain.Enums;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace LocalJobs.Api.Controllers;
 
@@ -38,6 +39,27 @@ public class JobsController : ControllerBase
         }
 
         return Ok(job);
+    }
+
+    [HttpPost("{id:guid}/contact-action")]
+    [Authorize]
+    [EnableRateLimiting("listing-contact")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<ListingContactActionResponse>> GetJobContactAction(
+        Guid id, [FromBody] ListingContactActionRequest request, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out _)) return Unauthorized();
+        try
+        {
+            var mobileNumber = await _jobService.GetContactMobileNumberAsync(id, request.Method, cancellationToken);
+            return mobileNumber is null
+                ? NotFound(new ProblemDetails { Status = 404, Title = "Contact action unavailable" })
+                : Ok(new ListingContactActionResponse(mobileNumber));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid contact method", Detail = ex.Message });
+        }
     }
 
     // GET /api/jobs/search?cityId=1&categoryId=2&keyword=driver

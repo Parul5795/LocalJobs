@@ -2,6 +2,7 @@ using LocalJobs.Application.Interfaces;
 using LocalJobs.Contracts.Requests;
 using LocalJobs.Contracts.Responses;
 using LocalJobs.Domain.Entities;
+using LocalJobs.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace LocalJobs.Application.Services;
@@ -15,7 +16,16 @@ public class AdService(IApplicationDbContext context) : IAdService
         ToPageAsync(context.Ads.Where(a => a.IsActive), page, pageSize, cancellationToken);
 
     public Task<AdResponse?> GetAdByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        Project(context.Ads.Where(a => a.Id == id && a.IsActive), includeContactMobile: true).FirstOrDefaultAsync(cancellationToken);
+        Project(context.Ads.Where(a => a.Id == id && a.IsActive)).FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<string?> GetContactMobileNumberAsync(Guid id, string method, CancellationToken cancellationToken = default)
+    {
+        var contactMethod = ParseContactMethod(method);
+        var ad = await context.Ads.FirstOrDefaultAsync(a => a.Id == id && a.IsActive, cancellationToken);
+        if (ad is null || (contactMethod == ContactMethod.Call && !ad.AllowPhoneCall) ||
+            (contactMethod == ContactMethod.WhatsApp && !ad.AllowWhatsApp)) return null;
+        return ad.ContactMobileNumber;
+    }
 
     public Task<PagedResponse<AdResponse>> SearchAdsAsync(int? cityId, int? adCategoryId, string? area, string? keyword, int page, int pageSize,
         CancellationToken cancellationToken = default)
@@ -115,5 +125,9 @@ public class AdService(IApplicationDbContext context) : IAdService
             (!allowPhoneCall && !allowWhatsApp))
             throw new ArgumentException("Contact name, a valid Indian mobile number, and at least one contact method are required.");
     }
+
+    private static ContactMethod ParseContactMethod(string value) =>
+        Enum.TryParse<ContactMethod>(value, true, out var method) && Enum.IsDefined(method)
+            ? method : throw new ArgumentException("Method must be Call or WhatsApp.");
     private static string? TrimOrNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

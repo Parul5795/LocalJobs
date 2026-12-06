@@ -4,6 +4,7 @@ using LocalJobs.Contracts.Requests;
 using LocalJobs.Contracts.Responses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace LocalJobs.Api.Controllers;
 
@@ -37,6 +38,27 @@ public class AdsController(IAdService adService) : ControllerBase
     {
         var ad = await adService.GetAdByIdAsync(id, cancellationToken);
         return ad is null ? NotFound(new ProblemDetails { Status = 404, Title = "Ad not found" }) : Ok(ad);
+    }
+
+    [HttpPost("{id:guid}/contact-action")]
+    [Authorize]
+    [EnableRateLimiting("listing-contact")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<ListingContactActionResponse>> GetAdContactAction(
+        Guid id, [FromBody] ListingContactActionRequest request, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out _)) return Unauthorized();
+        try
+        {
+            var mobileNumber = await adService.GetContactMobileNumberAsync(id, request.Method, cancellationToken);
+            return mobileNumber is null
+                ? NotFound(new ProblemDetails { Status = 404, Title = "Contact action unavailable" })
+                : Ok(new ListingContactActionResponse(mobileNumber));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new ProblemDetails { Status = 400, Title = "Invalid contact method", Detail = ex.Message });
+        }
     }
 
     [HttpPost]
